@@ -1,0 +1,202 @@
+:root {
+  color-scheme: dark;
+  --card-bg: rgba(14, 16, 22, 0.86);
+  --card-border: rgba(212, 175, 108, 0.48);
+  --card-accent: #e0b973;
+  --text-primary: #f4f1ea;
+  --text-secondary: #c9c3b6;
+  --text-muted: #8f96a3;
+  --badge-bg: rgba(224, 185, 115, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+  pointer-events: none;
+}
+
+.overlay-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.npc-card {
+  position: fixed;
+  top: 28px;
+  right: 28px;
+  width: 400px;
+  max-width: calc(100vw - 56px);
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  transition: opacity 90ms ease-out, transform 90ms ease-out;
+}
+
+.npc-card:not(.hidden) {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.game-tag {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--card-accent);
+  font-weight: 600;
+}
+
+.npc-name {
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.source-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--card-accent);
+  border: 1px solid rgba(224, 185, 115, 0.35);
+}
+
+.npc-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--card-accent);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.npc-bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.npc-bullets li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.npc-bullets li::before {
+  content: "◆";
+  position: absolute;
+  left: 0;
+  top: 1px;
+  font-size: 9px;
+  color: var(--card-accent);
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ocr-excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timing-tag {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.toast-pill {
+  position: fixed;
+  top: 28px;
+  right: 28px;
+  width: 340px;
+  max-width: calc(100vw - 56px);
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  color: var(--text-primary);
+  transition: opacity 90ms ease-out, transform 90ms ease-out;
+}
+
+.toast-pill:not(.hidden) {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.toast-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--card-accent);
+  margin-bottom: 2px;
+}
+
+.toast-subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.spotlight-bar {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  pointer-events: auto;
+}

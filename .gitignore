@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Runtime databases and generated scene artifacts
+data/
+artifacts/
+*.db
+*.db-wal
+*.db-shm
+
+# Node / Vite
+overlay-ui/node_modules/
+overlay-ui/dist/
+
+# Rust / Tauri
+overlay-ui/src-tauri/target/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

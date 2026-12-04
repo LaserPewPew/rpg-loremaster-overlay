@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RPG Loremaster Overlay</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main id="overlay-root" class="overlay-root">
+      <!-- Top-Right NPC Dossier Card ("Who is this?" Hold-to-View) -->
+      <section id="npc-card" class="npc-card hidden" aria-live="polite">
+        <header class="card-header">
+          <div class="title-group">
+            <span id="card-game" class="game-tag">RPG</span>
+            <h1 id="card-name" class="npc-name">—</h1>
+          </div>
+          <span id="card-source-badge" class="source-badge">FTS5</span>
+        </header>
+
+        <div id="card-status" class="npc-status">—</div>
+
+        <ul id="card-bullets" class="npc-bullets"></ul>
+
+        <footer class="card-footer">
+          <span id="card-ocr-excerpt" class="ocr-excerpt"></span>
+          <span id="card-timing" class="timing-tag"></span>
+        </footer>
+      </section>
+
+      <!-- Top-Right Artifact Capture Toast -->
+      <aside id="toast-pill" class="toast-pill hidden" aria-live="polite">
+        <div id="toast-title" class="toast-title">Artifact Saved</div>
+        <div id="toast-subtitle" class="toast-subtitle"></div>
+      </aside>
+
+      <!-- Stage 2 Placeholder: Recap Card ("Previously on...", Alt + J) -->
+      <section id="recap-card" class="recap-card hidden"></section>
+
+      <!-- Stage 3 Placeholder: Spotlight Bar (Alt + Space) -->
+      <section id="spotlight-bar" class="spotlight-bar hidden">
+        <input id="spotlight-input" type="text" placeholder="Ask the navigator about the current frame..." />
+        <div id="spotlight-answer" class="spotlight-answer hidden"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

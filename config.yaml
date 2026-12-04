@@ -1,0 +1,70 @@
+server:
+  host: "127.0.0.1"
+  port: 8765
+
+storage:
+  db_path: "data/loremaster.db"
+  seed_demo_data: true
+
+capture:
+  backend: "auto"  # auto (bettercam DXGI -> mss fallback), bettercam, mss
+  subtitle_crop_ratio: [0.05, 0.66, 0.95, 0.96]  # [left, top, right, bottom]
+  phash_threshold: 6
+
+ocr:
+  language: "auto"  # auto (prefers ru / en user profile languages), or BCP-47 tag e.g. "ru-RU", "en-US"
+  max_latency_ms: 100
+
+model_router:
+  enabled: false  # In-game overlay uses instant SQLite FTS5 (<20ms); enable for live LLM enrichment
+  base_url: "http://127.0.0.1:11434/v1"
+  api_key: "ollama"
+  api_key_env: null  # Optional env var name (e.g. "GEMINI_API_KEY") for cloud OpenAI-compatible APIs
+  fast_text_model: "qwen2.5:14b"
+  vlm_model: "qwen2.5:14b"
+  reasoning_effort: "low"  # Supported by reasoning APIs (e.g. Gemini API "none"/"minimal"/"low")
+  timeout_seconds: 2.5
+  temperature: 0.2
+  max_tokens: 280
+
+artifacts:
+  output_dir: "artifacts"
+  save_individual_crops: true
+  collage_max_width: 1280
+  jpeg_quality: 88
+  dedup_phash_threshold: 6
+  copy_to_clipboard: true
+  profiles:
+    default:
+      window_match: []
+      character: [0.25, 0.12, 0.75, 0.72]
+      dialogue: [0.05, 0.64, 0.95, 0.96]
+      environment: [0.00, 0.00, 1.00, 0.85]
+    morrowind:
+      window_match: ["morrowind", "openmw"]
+      character: [0.22, 0.10, 0.72, 0.75]
+      dialogue: [0.12, 0.50, 0.88, 0.96]
+      environment: [0.00, 0.00, 1.00, 0.90]
+    kcd2:
+      window_match: ["kingdom come", "kcd2"]
+      character: [0.28, 0.08, 0.72, 0.76]
+      dialogue: [0.08, 0.68, 0.92, 0.97]
+      environment: [0.00, 0.00, 1.00, 0.85]
+    banquet_for_fools:
+      window_match: ["banquet for fools"]
+      character: [0.05, 0.15, 0.68, 0.82]
+      dialogue: [0.10, 0.62, 0.90, 0.96]
+      environment: [0.00, 0.00, 1.00, 0.88]
+
+hotkeys:
+  who_is_this:
+    - "mouse4"
+    - "f13"
+    - "f9"
+  capture_artifact:
+    - "f8"
+    - "f14"
+  recap: "alt+j"
+  spotlight: "alt+space"
+  quicksave: "f5"
+  poll_hz: 60
