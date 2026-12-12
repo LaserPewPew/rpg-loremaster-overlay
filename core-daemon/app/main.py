@@ -15,13 +15,13 @@ from fastapi.staticfiles import StaticFiles
 
 from .artifacts import SceneArtifactBuilder
 from .capture import ScreenCapturer
-from .config import PROJECT_ROOT, AppConfig, load_config
+from .config import DEFAULT_CONFIG_PATH, PROJECT_ROOT, AppConfig, CropProfile, load_config, save_crop_profile
 from .db import MemoryStore
 from .dispatcher import EventDispatcher
 from .hotkeys import Win32HotkeyMonitor
 from .ocr import WinRTOcrEngine
 from .router import ModelRouter
-from .schemas import DossierImportRequest, IntentType, QueryPayload
+from .schemas import DossierImportRequest, IntentType, OverlayMessage, ProfileUpsertRequest, QueryPayload
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,9 +34,13 @@ def create_app(
     config: AppConfig | None = None,
     *,
     enable_hotkeys: bool | None = None,
+    config_path: str | Path | None = None,
 ) -> FastAPI:
     """Create and wire the FastAPI sidecar application."""
-    cfg = config or load_config(os.environ.get("LOREMASTER_CONFIG"))
+    resolved_config_path = Path(config_path) if config_path else (
+        Path(os.environ["LOREMASTER_CONFIG"]) if os.environ.get("LOREMASTER_CONFIG") else DEFAULT_CONFIG_PATH
+    )
+    cfg = config or load_config(resolved_config_path)
     hotkeys_enabled = (
         enable_hotkeys
         if enable_hotkeys is not None
@@ -82,11 +86,13 @@ def create_app(
                 who_is_keys=cfg.hotkeys.who_is_this,
                 capture_artifact_keys=cfg.hotkeys.capture_artifact,
                 quicksave_keys=[cfg.hotkeys.quicksave] if cfg.hotkeys.quicksave else [],
+                calibrate_profile_keys=cfg.hotkeys.calibrate_profile,
                 poll_hz=cfg.hotkeys.poll_hz,
             )
             monitor.start()
 
         app.state.config = cfg
+        app.state.config_path = resolved_config_path
         app.state.store = store
         app.state.capturer = capturer
         app.state.ocr = ocr_engine
@@ -131,6 +137,7 @@ def create_app(
             "artifacts_dir": str(app.state.artifact_builder.output_dir),
             "hotkeys": app.state.config.hotkeys.who_is_this,
             "capture_hotkeys": app.state.config.hotkeys.capture_artifact,
+            "calibrate_hotkeys": app.state.config.hotkeys.calibrate_profile,
         }
 
     @app.post("/api/query")
@@ -167,6 +174,63 @@ def create_app(
             analysis_notes=req.analysis_notes,
         )
         return {"status": "ok", **summary}
+
+    @app.get("/api/profiles")
+    async def list_profiles():
+        return {
+            "profiles": {
+                name: profile.model_dump()
+                for name, profile in app.state.config.artifacts.profiles.items()
+            },
+            "subtitle_crop_ratio": list(app.state.config.capture.subtitle_crop_ratio),
+        }
+
+    @app.post("/api/profiles")
+    async def upsert_profile(req: ProfileUpsertRequest):
+        profile_name = req.profile_name.strip().lower().replace(" ", "_")
+        if not profile_name:
+            return JSONResponse({"error": "profile_name cannot be empty"}, status_code=400)
+
+        profile = CropProfile(
+            window_match=[m.strip() for m in req.window_match if m.strip()],
+            character=tuple(round(float(v), 3) for v in req.character),
+            dialogue=tuple(round(float(v), 3) for v in req.dialogue),
+            environment=tuple(round(float(v), 3) for v in req.environment),
+        )
+        app.state.config.artifacts.profiles[profile_name] = profile
+
+        if req.sync_subtitle_crop:
+            app.state.config.capture.subtitle_crop_ratio = profile.dialogue
+            app.state.capturer.subtitle_crop_ratio = profile.dialogue
+
+        saved_path = save_crop_profile(
+            profile_name,
+            profile,
+            config_path=app.state.config_path,
+            sync_subtitle_crop=req.sync_subtitle_crop,
+        )
+
+        subtitle = f"Profile '{profile_name}' saved"
+        if req.sync_subtitle_crop:
+            subtitle += " · subtitle_crop synced"
+        await app.state.dispatcher.broadcast(
+            OverlayMessage(
+                type="toast",
+                payload={
+                    "title": "ROI Profile Updated",
+                    "subtitle": subtitle,
+                    "profile_name": profile_name,
+                    "sync_subtitle_crop": req.sync_subtitle_crop,
+                },
+            )
+        )
+        return {
+            "status": "ok",
+            "profile_name": profile_name,
+            "profile": profile.model_dump(),
+            "sync_subtitle_crop": req.sync_subtitle_crop,
+            "config_path": str(saved_path),
+        }
 
     @app.get("/overlay")
     async def serve_overlay_html():

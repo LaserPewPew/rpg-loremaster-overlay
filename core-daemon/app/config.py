@@ -115,6 +115,7 @@ class HotkeysConfig(BaseModel):
 
     who_is_this: list[str] = Field(default_factory=lambda: ["mouse4", "f13", "f9"])
     capture_artifact: list[str] = Field(default_factory=lambda: ["f8", "f14"])
+    calibrate_profile: list[str] = Field(default_factory=lambda: ["ctrl+~"])
     recap: str = "alt+j"
     spotlight: str = "alt+space"
     quicksave: str = "f5"
@@ -140,3 +141,35 @@ def load_config(config_path: str | Path | None = None) -> AppConfig:
         return AppConfig()
     raw_data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return AppConfig.model_validate(raw_data)
+
+
+def save_crop_profile(
+    profile_name: str,
+    profile: CropProfile,
+    *,
+    config_path: str | Path | None = None,
+    sync_subtitle_crop: bool = False,
+) -> Path:
+    """Persist a CropProfile into config.yaml, optionally syncing capture.subtitle_crop_ratio."""
+    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    if path.exists():
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    else:
+        raw = {}
+
+    artifacts_section = raw.setdefault("artifacts", {})
+    profiles_section = artifacts_section.setdefault("profiles", {})
+    profiles_section[profile_name] = {
+        "window_match": list(profile.window_match),
+        "character": [round(float(v), 3) for v in profile.character],
+        "dialogue": [round(float(v), 3) for v in profile.dialogue],
+        "environment": [round(float(v), 3) for v in profile.environment],
+    }
+
+    if sync_subtitle_crop:
+        capture_section = raw.setdefault("capture", {})
+        capture_section["subtitle_crop_ratio"] = [round(float(v), 3) for v in profile.dialogue]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return path

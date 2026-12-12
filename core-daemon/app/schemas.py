@@ -15,6 +15,7 @@ class IntentType(str, Enum):
     WHO_IS_HOLD_START = "who_is_hold_start"
     WHO_IS_HOLD_END = "who_is_hold_end"
     CAPTURE_ARTIFACT = "capture_artifact"
+    CALIBRATE_PROFILE = "calibrate_profile"
     RECAP_HOLD_START = "recap_hold_start"
     RECAP_HOLD_END = "recap_hold_end"
     SPOTLIGHT_QUERY = "spotlight_query"
@@ -131,3 +132,14 @@ class DossierImportRequest(BaseModel):
     dossiers: list[DossierUpsertItem] = Field(default_factory=list)
     mark_artifacts_processed: list[str] = Field(default_factory=list)
     analysis_notes: str = ""
+
+
+class ProfileUpsertRequest(BaseModel):
+    """Payload for creating/updating a game ROI CropProfile via API or calibrator."""
+
+    profile_name: str
+    window_match: list[str] = Field(default_factory=list)
+    character: tuple[float, float, float, float] = (0.25, 0.12, 0.75, 0.72)
+    dialogue: tuple[float, float, float, float] = (0.05, 0.64, 0.95, 0.96)
+    environment: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 0.85)
+    sync_subtitle_crop: bool = False

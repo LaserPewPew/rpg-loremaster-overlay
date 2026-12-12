@@ -64,6 +64,8 @@ hotkeys:
   capture_artifact:
     - "f8"
     - "f14"
+  calibrate_profile:
+    - "ctrl+~"
   recap: "alt+j"
   spotlight: "alt+space"
   quicksave: "f5"

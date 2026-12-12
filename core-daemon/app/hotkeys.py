@@ -15,25 +15,47 @@ logger = logging.getLogger(__name__)
 
 _user32 = ctypes.windll.user32
 
-# Win32 Virtual-Key codes for supported Hold-to-View bindings
+# Win32 Virtual-Key codes for supported Hold-to-View and combo bindings
 VK_MAP: dict[str, int] = {
     "mouse4": 0x05,   # VK_XBUTTON1
     "xbutton1": 0x05,
     "mouse5": 0x06,   # VK_XBUTTON2
     "xbutton2": 0x06,
+    "shift": 0x10,    # VK_SHIFT
+    "ctrl": 0x11,     # VK_CONTROL
+    "control": 0x11,
+    "alt": 0x12,      # VK_MENU
+    "space": 0x20,    # VK_SPACE
+    "~": 0xC0,        # VK_OEM_3 (tilde / grave / ё)
+    "`": 0xC0,
+    "tilde": 0xC0,
+    "grave": 0xC0,
+    "oem_3": 0xC0,
     **{f"f{i}": 0x6F + i for i in range(1, 25)},  # F1 (0x70) .. F24 (0x87)
 }
 
 
-def resolve_vk_codes(key_names: list[str]) -> list[tuple[str, int]]:
-    """Map configured key names to Win32 Virtual-Key integers."""
-    resolved: list[tuple[str, int]] = []
+def resolve_vk_codes(key_names: list[str]) -> list[tuple[str, tuple[int, ...]]]:
+    """Map configured key names or '+' combos (e.g. 'ctrl+~') to Win32 Virtual-Key tuples."""
+    resolved: list[tuple[str, tuple[int, ...]]] = []
     for name in key_names:
         norm = name.strip().lower()
-        if norm in VK_MAP:
-            resolved.append((norm, VK_MAP[norm]))
-        else:
-            logger.warning("Unknown hotkey name '%s' ignored.", name)
+        if not norm:
+            continue
+        parts = [p.strip() for p in norm.split("+") if p.strip()]
+        vks: list[int] = []
+        valid = True
+        for part in parts:
+            if part in VK_MAP:
+                vks.append(VK_MAP[part])
+            elif len(part) == 1 and part.isalnum():
+                vks.append(ord(part.upper()))
+            else:
+                logger.warning("Unknown hotkey token '%s' in '%s' ignored.", part, name)
+                valid = False
+                break
+        if valid and vks:
+            resolved.append((norm, tuple(vks)))
     return resolved
 
 
@@ -48,6 +70,7 @@ class Win32HotkeyMonitor:
         who_is_keys: list[str],
         capture_artifact_keys: list[str] | None = None,
         quicksave_keys: list[str] | None = None,
+        calibrate_profile_keys: list[str] | None = None,
         poll_hz: int = 60,
     ) -> None:
         self.dispatcher = dispatcher
@@ -55,16 +78,21 @@ class Win32HotkeyMonitor:
         self.bindings = resolve_vk_codes(who_is_keys)
         self.capture_bindings = resolve_vk_codes(capture_artifact_keys or [])
         self.quicksave_bindings = resolve_vk_codes(quicksave_keys or [])
+        self.calibrate_bindings = resolve_vk_codes(calibrate_profile_keys or [])
         self.poll_interval = 1.0 / max(10, poll_hz)
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._is_held = False
         self._capture_held = False
         self._quicksave_held = False
+        self._calibrate_held = False
 
     def start(self) -> None:
         if self._thread is not None or (
-            not self.bindings and not self.capture_bindings and not self.quicksave_bindings
+            not self.bindings
+            and not self.capture_bindings
+            and not self.quicksave_bindings
+            and not self.calibrate_bindings
         ):
             return
         self._stop_event.clear()
@@ -77,11 +105,13 @@ class Win32HotkeyMonitor:
         names = ", ".join(name for name, _ in self.bindings)
         cap_names = ", ".join(name for name, _ in self.capture_bindings)
         qs_names = ", ".join(name for name, _ in self.quicksave_bindings)
+        cal_names = ", ".join(name for name, _ in self.calibrate_bindings)
         logger.info(
-            "Win32HotkeyMonitor started | hold=[%s] artifact=[%s] passive=[%s]",
+            "Win32HotkeyMonitor started | hold=[%s] artifact=[%s] passive=[%s] calibrate=[%s]",
             names,
             cap_names,
             qs_names,
+            cal_names,
         )
 
     def stop(self) -> None:
@@ -91,9 +121,9 @@ class Win32HotkeyMonitor:
             self._thread = None
 
     @staticmethod
-    def _any_pressed(bindings: list[tuple[str, int]]) -> bool:
-        for _, vk in bindings:
-            if _user32.GetAsyncKeyState(vk) & 0x8000:
+    def _any_pressed(bindings: list[tuple[str, tuple[int, ...]]]) -> bool:
+        for _, vks in bindings:
+            if all(_user32.GetAsyncKeyState(vk) & 0x8000 for vk in vks):
                 return True
         return False
 
@@ -127,5 +157,12 @@ class Win32HotkeyMonitor:
                 self._emit(IntentType.PASSIVE_CAPTURE)
             elif not qs_pressed and self._quicksave_held:
                 self._quicksave_held = False
+
+            cal_pressed = self._any_pressed(self.calibrate_bindings)
+            if cal_pressed and not self._calibrate_held:
+                self._calibrate_held = True
+                self._emit(IntentType.CALIBRATE_PROFILE)
+            elif not cal_pressed and self._calibrate_held:
+                self._calibrate_held = False
 
             time.sleep(self.poll_interval)

@@ -6,7 +6,11 @@ import asyncio
 import base64
 import io
 import logging
+import subprocess
+import sys
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 from fastapi import WebSocket
@@ -47,6 +51,7 @@ class EventDispatcher:
         self._hold_active = False
         self._active_task: asyncio.Task[Any] | None = None
         self._last_message: OverlayMessage | None = None
+        self._calibrator_proc: subprocess.Popen[bytes] | None = None
 
     async def register_client(self, ws: WebSocket) -> None:
         await ws.accept()
@@ -100,7 +105,46 @@ class EventDispatcher:
         if payload.intent in (IntentType.CAPTURE_ARTIFACT, IntentType.PASSIVE_CAPTURE):
             return await self._handle_artifact_capture(payload)
 
+        if payload.intent == IntentType.CALIBRATE_PROFILE:
+            return await self._handle_calibrate_profile(payload)
+
         return {"status": "ignored", "reason": f"Intent {payload.intent.value} scheduled for next stage."}
+
+    async def _handle_calibrate_profile(self, payload: QueryPayload) -> dict[str, Any]:
+        if self._calibrator_proc is not None and self._calibrator_proc.poll() is None:
+            return {"status": "already_running"}
+
+        active_window = payload.active_window or get_active_window_title()
+        capture = await asyncio.to_thread(self.capturer.capture_fullscreen, include_b64=False)
+        active_window = payload.active_window or capture.active_window or active_window
+
+        tmp = tempfile.NamedTemporaryFile(prefix="loremaster_cal_", suffix=".png", delete=False)
+        tmp_path = Path(tmp.name)
+        tmp.close()
+        await asyncio.to_thread(capture.image.convert("RGB").save, tmp_path, format="PNG")
+
+        host = self.artifact_builder.server_host if self.artifact_builder else "127.0.0.1"
+        port = self.artifact_builder.server_port if self.artifact_builder else 8765
+        api_url = f"http://{host}:{port}"
+
+        cmd = [
+            sys.executable,
+            "-m",
+            "app.calibrator",
+            "--image",
+            str(tmp_path),
+            "--window",
+            active_window,
+            "--api-url",
+            api_url,
+            "--cleanup-image",
+        ]
+        self._calibrator_proc = subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parents[1]))
+        return {
+            "status": "calibrator_launched",
+            "active_window": active_window,
+            "pid": self._calibrator_proc.pid,
+        }
 
     async def _handle_artifact_capture(self, payload: QueryPayload) -> dict[str, Any]:
         if self.artifact_builder is None:
