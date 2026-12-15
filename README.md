@@ -28,16 +28,18 @@ rpg-loremaster-overlay/
 │   │   ├── schemas.py           # QueryPayload, SceneArtifactRecord, DossierImportRequest, OverlayMessage
 │   │   ├── db.py                # SQLite + FTS5 (entities_dossier, events_log, scene_artifacts, session_summaries)
 │   │   ├── artifacts.py         # 3-ROI labeled collage, Win32 clipboard, artifact.md, manifest.json, LATEST.md
+│   │   ├── calibrator.py        # Interactive freeze-frame ROI profile calibrator UI (Ctrl+~)
 │   │   ├── capture.py           # DXGI (bettercam) + mss fallback + pHash + GetForegroundWindow
 │   │   ├── ocr.py               # Native Windows WinRT OCR (COM MTA) + RPG subtitle speaker parser
 │   │   ├── router.py            # Optional OpenAI-compatible ModelRouter + deterministic FTS5 fallback
 │   │   ├── dispatcher.py        # Unified EventDispatcher bus
-│   │   ├── hotkeys.py           # Non-blocking Win32 GetAsyncKeyState poller (Hold-to-View + F8/F14 + F5)
-│   │   ├── main.py              # FastAPI (/api/health, /api/query, /api/artifacts, /api/dossiers/import, /ws)
+│   │   ├── hotkeys.py           # Non-blocking Win32 GetAsyncKeyState poller (Hold-to-View + F8/F14 + F5 + Ctrl+~)
+│   │   ├── main.py              # FastAPI (/api/health, /api/query, /api/artifacts, /api/dossiers/import, /api/profiles, /ws)
 │   │   └── native_overlay.py    # Native Win32 click-through overlay (NPC card + artifact toast)
 │   └── tests/
 │       ├── test_stage1_pipeline.py
-│       └── test_artifacts_pipeline.py
+│       ├── test_artifacts_pipeline.py
+│       └── test_calibrator_and_profiles.py
 └── overlay-ui/                  # Tauri v2 (Rust + TypeScript/HTML/CSS) transparent click-through shell
 ```
 
@@ -70,6 +72,7 @@ rpg-loremaster-overlay/
 * **`F8` / `F14` (press):** Capture a 3-zone scene collage (`[CHARACTER / NPC]`, `[ENVIRONMENT / SCENE]`, `[DIALOGUE / UI]`), generate `artifact.md` + `manifest.json`, copy the analysis prompt to clipboard, and display a confirmation toast.
 * **`F5` (QuickSave / silent capture):** Passively capture a scene artifact with `pHash` deduplication (no toast, no clipboard overwrite).
 * **`Mouse 4` / `F13` / `F9` (hold):** Instantly display the matching NPC dossier card from local SQLite FTS5 ("Who is this?").
+* **`Ctrl + ~` (press):** Launch the interactive freeze-frame ROI profile calibrator to adjust `character`, `dialogue`, and `environment` regions for the active game window and hot-reload them into `config.yaml`.
 
 ## HTTP & WebSocket API
 
@@ -79,6 +82,8 @@ rpg-loremaster-overlay/
 * `GET /api/artifacts?status=pending` — List pending or processed Scene Artifacts.
 * `POST /api/artifacts/capture` — Programmatically trigger a Scene Artifact capture.
 * `POST /api/dossiers/import` — Import synthesized NPC dossiers into SQLite FTS5 and mark source artifacts `processed`.
+* `GET /api/profiles` — List configured ROI crop profiles and active `subtitle_crop_ratio`.
+* `POST /api/profiles` — Create or update a game ROI crop profile, persist to `config.yaml`, and hot-reload without restarting the daemon.
 
 ## Running Tests
 
